@@ -388,10 +388,10 @@ const baseDatosIngredientes = {
               {cod: "47403", nom: "SAL FINA", base: "1", uni: "kg"}, 
               {cod: "46436", nom: "PEBRE BLANC MOLT FI", base: "0,19", uni: "kg"}],
     
-    "99999": [{cod: "10023", nom: "RETALL BACO 50/50", base: "25,000", uni: "kg", usaCarro: true}, 
+    "99999": [{cod: "10023", nom: "RETALL BACO 50/50", base: "30", uni: "kg", usaCarro: true}, 
               {cod: "17818", nom: "TIRA DE LLOM", base: "10", uni: "kg"}, 
-              {cod: "27001", nom: "AIGUA OSMÒTICA", base: "3,500", uni: "kg"}, 
-              {cod: "16034", nom: "PREPARAT XISTORRA", base: "2,695", uni: "kg"}],
+              {cod: "27001", nom: "AIGUA OSMÒTICA", base: "2,000", uni: "kg"}, 
+              {cod: "16034", nom: "PREPARAT XISTORRA", base: "3,080", uni: "kg"}],
     
     "30": [{cod: "40084", nom: "SAFATA 320.260.50", base: "20", uni: "un", excluirTotal: true}, 
            {cod: "77777", nom: "CRUDO PER BUTIFFARRA SALTXITXAS", base: "30", uni: "kg"}, 
@@ -440,20 +440,20 @@ const baseDatosIngredientes = {
            {cod: "16090", nom: "MICROBION", base: "0,200", uni: "kg"}, 
            {cod: "47870", nom: "TRIPA CERDO 30/32", base: "3", uni: "un", excluirTotal: true}],
     
-    "56": [{cod: "30002", nom: "CARNS CUIDES A CUINA", base: "52,700", uni: "kg"}, 
+    "56": [{cod: "30002", nom: "CARNS CUIDES A CUINA", base: "26,000", uni: "kg"}, 
            {cod: "", nom: "", base: "", uni: ""}, 
-           {cod: "15", nom: "PAPADA A/PELL PORC", base: "10,000", uni: "kg", excluirTotal: true}, 
-           {cod: "10861", nom: "COTNA PORC", base: "10,000", uni: "kg", excluirTotal: true}, 
-           {cod: "40", nom: "MORRO PORC", base: "10,000", uni: "kg", excluirTotal: true}, 
-           {cod: "7020", nom: "RETALL CAP PORC", base: "10,000", uni: "kg", excluirTotal: true}, 
-           {cod: "6482", nom: "PULMONS PORC", base: "6,000", uni: "kg", excluirTotal: true}, 
-           {cod: "10860", nom: "CORS PORC", base: "6,000", uni: "kg", excluirTotal: true}, 
+           {cod: "15", nom: "PAPADA A/PELL PORC", base: "8,000", uni: "kg", excluirTotal: true}, 
+           {cod: "10861", nom: "COTNA PORC", base: "4,000", uni: "kg", excluirTotal: true}, 
+           {cod: "40", nom: "MORRO PORC", base: "4,700", uni: "kg", excluirTotal: true}, 
+           {cod: "7020", nom: "RETALL CAP PORC", base: "3,250", uni: "kg", excluirTotal: true}, 
+           {cod: "6482", nom: "PULMONS PORC", base: "4,500", uni: "kg", excluirTotal: true}, 
+           {cod: "10860", nom: "CORS PORC", base: "3,000", uni: "kg", excluirTotal: true}, 
            {cod: "", nom: "", base: "", uni: ""}, 
-           {cod: "7400", nom: "SANG PORC", base: "8,000", uni: "Litros"}, 
-           {cod: "2671", nom: "GREIX PORC per negra", base: "8,000", uni: "kg"}, 
-           {cod: "47403", nom: "SAL FINA", base: "1,107", uni: "kg"}, 
-           {cod: "46429", nom: "PEBRE NEGRE MOLT FI", base: "0,207", uni: "kg"}, 
-           {cod: "16090", nom: "MICROBION", base: "1,383", uni: "kg", excluirTotal: false}, 
+           {cod: "7400", nom: "SANG PORC", base: "6,000", uni: "Litros"}, 
+           {cod: "2671", nom: "GREIX PORC per negra", base: "6,500", uni: "kg"}, 
+           {cod: "47403", nom: "SAL FINA", base: "0,616", uni: "kg"}, 
+           {cod: "46429", nom: "PEBRE NEGRE MOLT FI", base: "0,116", uni: "kg"}, 
+           {cod: "16090", nom: "MICROBION", base: "0,770", uni: "kg", excluirTotal: false}, 
            {cod: "47878", nom: "TRIPA CERDO 36/38", base: "4", uni: "un", excluirTotal: true}, 
            {cod: "47870", nom: "TRIPA CERDO 30/32", base: "4", uni: "un", excluirTotal: true},
            {cod: "40079", nom: "BOLSA VACIO 150X210 RET", base: "35", uni: "un", excluirTotal: true}],
@@ -1326,7 +1326,37 @@ function recalcularPorTotalLote() {
     });
 }
 
-function enviarAGoogleSheets(event) {
+function obtenerConteoFabricacionesHoy(recetaId, recetaTexto) {
+    const hoy = new Date();
+    const yHoy = hoy.getFullYear();
+    const mHoy = hoy.getMonth();
+    const dHoy = hoy.getDate();
+
+    const idNorm = String(recetaId || "").trim().toUpperCase();
+    const textoNorm = String(recetaTexto || "").trim().toUpperCase();
+
+    let count = 0;
+    (estadisticasGlobales || []).forEach(item => {
+        if (!item.timestamp) return;
+        const f = new Date(item.timestamp);
+        if (f.getFullYear() === yHoy && f.getMonth() === mHoy && f.getDate() === dHoy) {
+            const itemRecetaId = String(item.recetaId || "").trim().toUpperCase();
+            const itemRecetaNom = String(item.receta || "").trim().toUpperCase();
+            const prefijoCodigo = idNorm ? `${idNorm} -` : "";
+
+            const coincideId = itemRecetaId && itemRecetaId === idNorm;
+            const coincideNombre = itemRecetaNom === textoNorm ||
+                                   (prefijoCodigo && itemRecetaNom.startsWith(prefijoCodigo));
+
+            if (coincideId || coincideNombre) {
+                count++;
+            }
+        }
+    });
+    return count;
+}
+
+async function enviarAGoogleSheets(event) {
     event.preventDefault(); 
     const selectReceta = document.getElementById("receta");
     const btnGuardar = document.getElementById("btn-guardar");
@@ -1334,11 +1364,35 @@ function enviarAGoogleSheets(event) {
     const totalBatchCalculado = document.getElementById("input-total-lote").value;
 
     if (filas.length === 0) return;
-    btnGuardar.disabled = true; btnGuardar.innerText = "Guardando...";
+    btnGuardar.disabled = true; btnGuardar.innerText = "Calculant lot i guardant...";
+
+    try {
+        // Sincronizar con Sheets antes de calcular el correlativo para evitar duplicados entre dispositivos
+        const respEst = await fetch(WEB_APP_URL + "?action=getEstadisticas");
+        const dataEst = await respEst.json();
+        if (dataEst && dataEst.status === "success" && Array.isArray(dataEst.datos)) {
+            estadisticasGlobales = dataEst.datos;
+        }
+    } catch (e) {
+        console.warn("No s'han pogut refrescar les estadístiques abans de desar; s'utilitzen les dades en memòria.", e);
+    }
 
     const hoy = new Date();
-    const loteInternoCalculado = `${String(hoy.getDate()).padStart(2, '0')}${String(hoy.getMonth() + 1).padStart(2, '0')}${String(hoy.getFullYear()).slice(-2)}EO`;
-    const payload = { recetaId: selectReceta.value, recetaNombre: selectReceta.options[selectReceta.selectedIndex].text, totalBatch: totalBatchCalculado, ingredientes: [] };
+    const baseLote = `${String(hoy.getDate()).padStart(2, '0')}${String(hoy.getMonth() + 1).padStart(2, '0')}${String(hoy.getFullYear()).slice(-2)}EO`;
+    const recetaId = selectReceta.value;
+    const recetaTexto = selectReceta.options[selectReceta.selectedIndex].text;
+
+    const fabricacionesPreviasHoy = obtenerConteoFabricacionesHoy(recetaId, recetaTexto);
+    const numeroFabricacion = fabricacionesPreviasHoy + 1;
+    const loteInternoCalculado = numeroFabricacion === 1 ? baseLote : `${baseLote}-${numeroFabricacion}`;
+
+    const payload = {
+        recetaId: recetaId,
+        recetaNombre: recetaTexto,
+        totalBatch: totalBatchCalculado,
+        loteInterno: loteInternoCalculado,
+        ingredientes: []
+    };
 
     filas.forEach(fila => {
         if (!fila.querySelector(".item-codi")) return;
@@ -1357,7 +1411,7 @@ function enviarAGoogleSheets(event) {
 
     fetch(WEB_APP_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(payload) })
     .then(response => {
-        alert("¡Lot de producciò guardado correctamente!"); 
+        alert(`¡Lot de producció guardat correctament!\nLote assignat: ${loteInternoCalculado}`); 
         window.location.reload(); 
     })
     .catch(error => { alert("Error de conexión al guardar: " + error); btnGuardar.disabled = false; btnGuardar.innerText = "Confirmar i Desar Lot"; });
