@@ -1212,7 +1212,7 @@ function actualizarNetoYEscalar(fila) {
         let tara = parseFloat(selectTara.value) || 0;
         let neto = Math.max(0, bruto - tara);
         if (inputBruto.value === "") neto = 0; 
-        inputNeto.value = Number(neto.toFixed(4)).toString().replace('.', ',');
+        inputNeto.value = Number(neto.toFixed(3)).toString().replace('.', ',');
     }
     ejecutarRecalculoProporcional(fila); 
 }
@@ -1272,13 +1272,13 @@ function ejecutarRecalculoProporcional(filaFoco = null) {
         const baseFila = parseFloat(fila.querySelector(".cantidad-base-valor").getAttribute("data-base"));
         const inputFila = fila.querySelector(".num-input");
         const nuevaCantidad = baseFila * factorEscala;
-        inputFila.value = Number(nuevaCantidad.toFixed(4)).toString().replace('.', ',');
+        inputFila.value = Number(nuevaCantidad.toFixed(3)).toString().replace('.', ',');
 
         const inputBrutoEscalado = fila.querySelector('.input-bruto');
         const selectTaraEscalada = fila.querySelector('.select-tara');
         if(inputBrutoEscalado && selectTaraEscalada && inputFila.value !== "") {
            let tara = parseFloat(selectTaraEscalada.value) || 0;
-           inputBrutoEscalado.value = Number((nuevaCantidad + tara).toFixed(4)).toString().replace('.', ',');
+           inputBrutoEscalado.value = Number((nuevaCantidad + tara).toFixed(3)).toString().replace('.', ',');
         }
     });
     calcularSumaTotales();
@@ -1312,13 +1312,13 @@ function recalcularPorTotalLote() {
         
         if (inputFila) {
             const nuevaCantidad = baseFila * factorEscala;
-            inputFila.value = nuevaCantidad === 0 ? "" : Number(nuevaCantidad.toFixed(4)).toString().replace('.', ',');
+            inputFila.value = nuevaCantidad === 0 ? "" : Number(nuevaCantidad.toFixed(3)).toString().replace('.', ',');
 
             const inputBrutoEscalado = fila.querySelector('.input-bruto');
             const selectTaraEscalada = fila.querySelector('.select-tara');
             if(inputBrutoEscalado && selectTaraEscalada && inputFila.value !== "") {
                let tara = parseFloat(selectTaraEscalada.value) || 0;
-               inputBrutoEscalado.value = Number((nuevaCantidad + tara).toFixed(4)).toString().replace('.', ',');
+               inputBrutoEscalado.value = Number((nuevaCantidad + tara).toFixed(3)).toString().replace('.', ',');
             } else if (inputBrutoEscalado) {
                 inputBrutoEscalado.value = "";
             }
