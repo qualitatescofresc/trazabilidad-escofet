@@ -452,7 +452,7 @@ const baseDatosIngredientes = {
            {cod: "7400", nom: "SANG PORC", base: "6,000", uni: "Litros"}, 
            {cod: "2671", nom: "GREIX PORC per negra", base: "6,500", uni: "kg"}, 
            {cod: "47403", nom: "SAL FINA", base: "0,616", uni: "kg"}, 
-           {cod: "46429", nom: "PEBRE NEGRE MOLT FI", base: "0,116", uni: "kg"}, 
+           {cod: "46429", nom: "PEBRE NEGRE MOLT FI", base: "0,501", uni: "kg"}, 
            {cod: "16090", nom: "MICROBION", base: "0,770", uni: "kg", excluirTotal: false}, 
            {cod: "47878", nom: "TRIPA CERDO 36/38", base: "4", uni: "un", excluirTotal: true}, 
            {cod: "47870", nom: "TRIPA CERDO 30/32", base: "4", uni: "un", excluirTotal: true},
@@ -915,7 +915,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return (texto || "")
             .toString()
             .normalize("NFD")
-            .replace(/[̀-ͯ]/g, "")
+            .replace(/[\u0300-\u036f]/g, "")
             .toLowerCase()
             .trim();
     }
@@ -1119,18 +1119,28 @@ document.addEventListener("DOMContentLoaded", () => {
                 htmlUsReal = `<input type="text" inputmode="decimal" class="form-control form-control-lg input-teclado num-input" value="${item.base}" readonly>`;
             }
 
+            // Para la receta 56, los ingredientes base (30002, 7400, 2671) tienen el checkbox desmarcado por defecto
+            // para permitir entrada libre sin sobrescribir los otros ingredientes base
+            const isBaseLibre56 = (recetaId === "56" && ["30002", "7400", "2671"].includes(item.cod));
+            const checkedAttr = isBaseLibre56 ? "" : "checked";
+
             fila.innerHTML = `
                 <td class="item-codi">${item.cod}</td><td class="item-nombre">${item.nom}</td>
                 <td class="celda-lote-dinamica"><select class="form-select form-select-lg text-primary fw-bold select-lote-personalizado" onchange="gestionarCambioLote(this)">${opcionesLotesHTML}</select></td>
                 <td class="cantidad-base-valor" data-base="${item.base.replace(',', '.')}">${item.base}</td>
                 <td class="item-unidad">${item.uni}</td>
-                <td class="text-center align-middle"><input class="form-check-input scale-checkbox" type="checkbox" checked></td>
+                <td class="text-center align-middle"><input class="form-check-input scale-checkbox" type="checkbox" ${checkedAttr}></td>
                 <td>${htmlUsReal}</td>`;
             tbody.appendChild(fila);
         });
 
         noRecetaMsg.classList.add("d-none"); tablaContenedor.classList.remove("d-none");
-        calcularSumaTotales(); asignarEventosInputs();
+        if (recetaId === "56") {
+            recalcularReceta56();
+        } else {
+            calcularSumaTotales();
+        }
+        asignarEventosInputs();
     });
 
     function asignarEventosInputs() {
@@ -1250,7 +1260,84 @@ function calcularSumaTotales() {
     }
 }
 
+// Lógica personalizada para el código 56 (Botifarra de faves)
+function recalcularReceta56(filaFoco = null) {
+    const codigosBase = ["30002", "7400", "2671"];
+    const factoresAditivos = {
+        "47403": 0.016, // SAL FINA
+        "46429": 0.003, // PEBRE NEGRE MOLT FI
+        "16090": 0.020  // MICROBION
+    };
+
+    const codFoco = filaFoco ? filaFoco.querySelector(".item-codi")?.innerText.trim() : null;
+
+    // Si el usuario modifica manualmente uno de los aditivos y tiene el escalado marcado,
+    // ajustamos proporcionalmente los 3 ingredientes base (30002, 7400, 2671)
+    if (codFoco && factoresAditivos[codFoco] !== undefined) {
+        const cbFoco = filaFoco.querySelector(".scale-checkbox");
+        if (cbFoco && cbFoco.checked) {
+            const valAditivo = parseFloat(filaFoco.querySelector(".num-input").value.replace(',', '.')) || 0;
+            const totalObjetivo = valAditivo / factoresAditivos[codFoco];
+            
+            let sumaActualBases = 0;
+            document.querySelectorAll("#tabla-ingredientes-body tr").forEach(f => {
+                const c = f.querySelector(".item-codi")?.innerText.trim();
+                if (codigosBase.includes(c)) {
+                    sumaActualBases += parseFloat(f.querySelector(".num-input")?.value.replace(',', '.')) || 0;
+                }
+            });
+
+            if (sumaActualBases > 0) {
+                const ratio = totalObjetivo / sumaActualBases;
+                document.querySelectorAll("#tabla-ingredientes-body tr").forEach(f => {
+                    const c = f.querySelector(".item-codi")?.innerText.trim();
+                    if (codigosBase.includes(c)) {
+                        const inp = f.querySelector(".num-input");
+                        const val = parseFloat(inp.value.replace(',', '.')) || 0;
+                        inp.value = Number((val * ratio).toFixed(3)).toString().replace('.', ',');
+                    }
+                });
+            }
+        }
+    }
+
+    // Sumar los 3 ingredientes base: 30002 (carns), 7400 (sangre), 2671 (greix porc)
+    let totalBases = 0;
+    document.querySelectorAll("#tabla-ingredientes-body tr").forEach(f => {
+        const c = f.querySelector(".item-codi")?.innerText.trim();
+        if (codigosBase.includes(c)) {
+            const inp = f.querySelector(".num-input");
+            if (inp) {
+                totalBases += parseFloat(inp.value.replace(',', '.')) || 0;
+            }
+        }
+    });
+
+    // Calcular aditivos: sal fina = total * 0.016, pebre = total * 0.013, microbion = total * 0.020
+    document.querySelectorAll("#tabla-ingredientes-body tr").forEach(f => {
+        const c = f.querySelector(".item-codi")?.innerText.trim();
+        if (factoresAditivos[c] !== undefined && f !== filaFoco) {
+            const cb = f.querySelector(".scale-checkbox");
+            if (!cb || cb.checked) {
+                const inp = f.querySelector(".num-input");
+                if (inp) {
+                    const nuevoVal = totalBases * factoresAditivos[c];
+                    inp.value = Number(nuevoVal.toFixed(3)).toString().replace('.', ',');
+                }
+            }
+        }
+    });
+
+    calcularSumaTotales();
+}
+
 function ejecutarRecalculoProporcional(filaFoco = null) {
+    const recetaId = document.getElementById("receta").value;
+    if (recetaId === "56") {
+        recalcularReceta56(filaFoco);
+        return;
+    }
+
     const filaActual = filaFoco || (currentInput ? currentInput.closest("tr") : null);
     if (!filaActual) return;
     const checkboxActual = filaActual.querySelector(".scale-checkbox");
@@ -1285,8 +1372,29 @@ function ejecutarRecalculoProporcional(filaFoco = null) {
 }
 
 function recalcularPorTotalLote() {
+    const recetaId = document.getElementById("receta").value;
     const inputTotal = document.getElementById("input-total-lote");
     const nuevoTotal = parseFloat(inputTotal.value.replace(',', '.')) || 0;
+
+    if (recetaId === "56") {
+        // Total = TotalBases * (1 + 0.016 + 0.013 + 0.020) = TotalBases * 1.049
+        const totalBasesObjetivo = nuevoTotal / 1.049;
+        const sumaBasesBase = 26 + 6 + 6.5; // 38.5
+        const ratio = totalBasesObjetivo / sumaBasesBase;
+
+        document.querySelectorAll("#tabla-ingredientes-body tr").forEach(fila => {
+            const cod = fila.querySelector(".item-codi")?.innerText.trim();
+            if (["30002", "7400", "2671"].includes(cod)) {
+                const baseFila = parseFloat(fila.querySelector(".cantidad-base-valor").getAttribute("data-base"));
+                const inp = fila.querySelector(".num-input");
+                if (inp) {
+                    inp.value = nuevoTotal === 0 ? "" : Number((baseFila * ratio).toFixed(3)).toString().replace('.', ',');
+                }
+            }
+        });
+        recalcularReceta56();
+        return;
+    }
     
     let sumaBases = 0;
     document.querySelectorAll("#tabla-ingredientes-body tr").forEach(fila => {
